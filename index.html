@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mini GDash</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link rel="manifest" href="manifest.json">
+<style>
+body { margin:0; overflow:hidden; background:#000; }
+canvas { display:block; }
+</style>
+</head>
+
+<body>
+<canvas id="game"></canvas>
+
+<script>
+/* ---------- CANVAS ---------- */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+/* ---------- STATE ---------- */
+let state = "menu"; // menu, game, customize
+let canTouch = true;
+
+/* ---------- BACKGROUNDS ---------- */
+const bgMain = new Image();
+bgMain.src = "background.png";
+const bgCustomize = new Image();
+bgCustomize.src = "background2.png";
+
+/* ---------- BUTTONS ---------- */
+const playBtn = new Image();
+playBtn.src = "play.png"; // separate play button
+
+const customBtn = new Image();
+customBtn.src = "custom.png";
+
+const closeBtn = new Image();
+closeBtn.src = "close.png";
+
+const okBtn = new Image();
+okBtn.src = "ok.png";
+
+/* ---------- SKINS ---------- */
+let skins = {
+  boy: "player.png",
+  girl: "girl.png",
+  rainbow: "rainbow.png"
+};
+
+let currentSkin = localStorage.getItem("skin") || "boy";
+let tempSkin = currentSkin;
+
+// Preload skin images
+const boySkinImg = new Image();
+boySkinImg.src = skins.boy;
+
+const girlSkinImg = new Image();
+girlSkinImg.src = skins.girl;
+
+const rainbowSkinImg = new Image();
+rainbowSkinImg.src = skins.rainbow;
+
+const playerImg = new Image();
+playerImg.src = skins[currentSkin];
+
+/* ---------- PLAYER ---------- */
+const size = 50;
+let player = {
+  x: 80,
+  y: canvas.height - size - 20,
+  w: size,
+  h: size,
+  dy: 0,
+  onGround: true
+};
+
+const gravity = 1.1;
+const jumpPower = 18;
+
+/* ---------- SPIKES ---------- */
+let spikes = [];
+let frame = 0;
+const speed = 6;
+
+/* ---------- TOUCH INPUT ---------- */
+canvas.addEventListener("touchstart", e => {
+  if (!canTouch) return;
+  let t = e.touches[0];
+  let x = t.clientX;
+  let y = t.clientY;
+
+  /* CLOSE BUTTON */
+  if (x < 60 && y < 60 && state !== "menu") {
+    state = "menu";
+    tempSkin = currentSkin; // discard temp
+    return;
+  }
+
+  /* MENU */
+  if (state === "menu") {
+    // Play button
+    if (x > canvas.width/2 - 40 && x < canvas.width/2 + 40 &&
+        y > canvas.height/2 - 40 && y < canvas.height/2 + 40) {
+      startGame();
+    }
+    // Customize button
+    if (x > canvas.width - 80 && y > canvas.height - 80) {
+      state = "customize";
+      tempSkin = currentSkin;
+    }
+  }
+
+  /* CUSTOMIZE */
+  else if (state === "customize") {
+    // Boy skin button
+    if (x > 50 && x < 130 && y > canvas.height - 180 && y < canvas.height - 100) {
+      tempSkin = "boy";
+    }
+    // Girl skin button
+    if (x > 180 && x < 260 && y > canvas.height - 180 && y < canvas.height - 100) {
+      tempSkin = "girl";
+    }
+    // Rainbow skin button
+    if (x > 310 && x < 390 && y > canvas.height - 180 && y < canvas.height - 100) {
+      tempSkin = "rainbow";
+    }
+    // OK button
+    if (x > canvas.width - 140 && x < canvas.width - 60 &&
+        y > canvas.height - 100 && y < canvas.height - 40) {
+      currentSkin = tempSkin;
+      playerImg.src = skins[currentSkin];
+      localStorage.setItem("skin", currentSkin);
+      state = "menu";
+    }
+  }
+
+  /* GAME */
+  else if (state === "game") {
+    if (player.onGround) {
+      player.dy = -jumpPower;
+      player.onGround = false;
+    }
+  }
+});
+
+/* ---------- START GAME ---------- */
+function startGame() {
+  state = "game";
+  spikes = [];
+  frame = 0;
+  player.y = canvas.height - size - 20;
+  player.dy = 0;
+}
+
+/* ---------- RESPAWN FUNCTION ---------- */
+function respawn() {
+  player.y = canvas.height - size - 20;
+  player.dy = 0;
+  player.onGround = true;
+  spikes = [];
+  frame = 0;
+}
+
+/* ---------- GAME LOOP ---------- */
+function loop() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  /* BACKGROUND */
+  if (state === "customize") {
+    ctx.drawImage(bgCustomize, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.drawImage(bgMain, 0, 0, canvas.width, canvas.height);
+  }
+
+  /* MENU */
+  if (state === "menu") {
+    ctx.drawImage(playBtn, canvas.width/2 - 40, canvas.height/2 - 40, 80, 80);
+    ctx.drawImage(customBtn, canvas.width - 80, canvas.height - 80, 60, 60);
+  }
+
+  /* CUSTOMIZE */
+  if (state === "customize") {
+    // Draw skin buttons
+    ctx.drawImage(boySkinImg, 50, canvas.height - 180, 80, 80);
+    ctx.drawImage(girlSkinImg, 180, canvas.height - 180, 80, 80);
+    ctx.drawImage(rainbowSkinImg, 310, canvas.height - 180, 80, 80);
+
+    // Draw reference skin on left half of screen
+    let previewImg = tempSkin === "boy" ? boySkinImg : (tempSkin === "girl" ? girlSkinImg : rainbowSkinImg);
+    ctx.drawImage(previewImg, canvas.width/4 - 50, canvas.height/2 - 100, 100, 100);
+
+    // OK button
+    ctx.drawImage(okBtn, canvas.width - 140, canvas.height - 100, 80, 60);
+    // Close button
+    ctx.drawImage(closeBtn, 10, 10, 40, 40);
+  }
+
+  /* GAME */
+  if (state === "game") {
+    // Ground
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
+
+    // Player physics
+    player.dy += gravity;
+    player.y += player.dy;
+    if (player.y + player.h >= canvas.height - 20) {
+      player.y = canvas.height - 20 - player.h;
+      player.dy = 0;
+      player.onGround = true;
+    }
+
+    // Draw player
+    ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+    // Spikes
+    if (frame % 90 === 0) spikes.push({ x: canvas.width, y: canvas.height - 20, size: 40 });
+    for (let s of spikes) {
+      s.x -= speed;
+      ctx.fillStyle = "red";
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + s.size/2, s.y - s.size);
+      ctx.lineTo(s.x + s.size, s.y);
+      ctx.fill();
+
+      // Collision → respawn
+      if (s.x + s.size > player.x &&
+          player.x + player.w > s.x &&
+          player.y + player.h > s.y - s.size) {
+        respawn();
+      }
+    }
+
+    spikes = spikes.filter(s => s.x + s.size > 0);
+
+    // Close button
+    ctx.drawImage(closeBtn, 10, 10, 40, 40);
+    frame++;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
